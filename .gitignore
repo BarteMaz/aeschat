@@ -1,0 +1,22 @@
+# Build directories
+build/
+build-*/
+cmake-build-*/
+out/
+
+# IDEs
+.vs/
+.vscode/
+.idea/
+*.user
+CMakeSettings.json
+CMakeUserPresets.json
+
+# Keys must never be committed
+keys/*
+!keys/.gitkeep
+*.key
+
+# OS
+.DS_Store
+Thumbs.db

@@ -1,0 +1,61 @@
+# AESChat services. See docs/docker.md.
+#
+#   docker compose build
+#   docker compose run --rm aeschat test                 # all tests
+#   docker compose run --rm client --gen-key --key-file /keys/chat.key
+#   docker compose up -d server
+#   docker compose run --rm client --nick alice --key-file /keys/chat.key
+#   docker compose run --rm client --nick bob   --key-file /keys/chat.key
+#   docker compose down
+
+x-aeschat-image: &aeschat-image
+  image: aeschat:latest
+  build:
+    context: .
+  environment:
+    TERM: xterm-256color
+    TZ: ${TZ:-Europe/Warsaw}
+
+services:
+  # Relay server, reachable from the host on port 5555.
+  server:
+    <<: *aeschat-image
+    command: ["server", "--port", "5555"]
+    ports:
+      - "5555:5555"
+    init: true
+
+  # Interactive client: `docker compose run --rm client --nick <name> --key-file /keys/chat.key`
+  client:
+    <<: *aeschat-image
+    profiles: ["tools"]
+    entrypoint: ["aeschat", "client", "--host", "server", "--port", "5555"]
+    stdin_open: true
+    tty: true
+    depends_on:
+      - server
+    volumes:
+      - ./keys:/keys
+
+  # Generic container: `docker compose run --rm aeschat <command>` (test, shell, gen-key, ...)
+  aeschat:
+    <<: *aeschat-image
+    profiles: ["tools"]
+    volumes:
+      - ./keys:/keys
+
+  # Development: sources mounted from the host, incremental build kept in a volume.
+  # `docker compose run --rm dev test`  -> rebuild what changed and run the tests
+  dev:
+    <<: *aeschat-image
+    profiles: ["tools"]
+    command: ["shell"]
+    stdin_open: true
+    tty: true
+    volumes:
+      - .:/src
+      - dev-build:/build
+      - ./keys:/keys
+
+volumes:
+  dev-build:
