@@ -9,15 +9,15 @@ aeschat-client --nick <nick> (--key <hex> | --key-file <plik>) [--host 127.0.0.1
 aeschat-client --gen-key [--key-file <plik>]
 ```
 
-| Opcja | Opis |
-|---|---|
-| `-H, --host` | adres serwera (nazwa lub IP), domyślnie `127.0.0.1` |
-| `-p, --port` | port, domyślnie 5555 |
-| `-n, --nick` | nick, 1–255 bajtów (wymagany) |
-| `-k, --key` | klucz jako 32 cyfry hex |
-| `-f, --key-file` | plik z kluczem w hex (białe znaki i BOM UTF-8 są ignorowane) |
-| `--gen-key` | losuje nowy klucz: wypisuje go albo zapisuje do `--key-file` |
-| `-h, --help`, `-v, --version` | pomoc, wersja |
+| Opcja                         | Opis                                                         |
+| ----------------------------- | ------------------------------------------------------------ |
+| `-H, --host`                  | adres serwera (nazwa lub IP), domyślnie `127.0.0.1`          |
+| `-p, --port`                  | port, domyślnie 5555                                         |
+| `-n, --nick`                  | nick, 1–255 bajtów (wymagany)                                |
+| `-k, --key`                   | klucz jako 32 cyfry hex                                      |
+| `-f, --key-file`              | plik z kluczem w hex (białe znaki i BOM UTF-8 są ignorowane) |
+| `--gen-key`                   | losuje nowy klucz: wypisuje go albo zapisuje do `--key-file` |
+| `-h, --help`, `-v, --version` | pomoc, wersja                                                |
 
 Wymagana jest dokładnie jedna z opcji `--key` i `--key-file`.
 
@@ -25,7 +25,7 @@ Wymagana jest dokładnie jedna z opcji `--key` i `--key-file`.
 
 1. Parsowanie opcji (Boost.Program_options).
 2. Wczytanie klucza (`key_loader`) do `crypto::Key128`.
-3. Utworzenie `protocol::SecureChannel` (wyprowadzenie kluczy). Dopóki `crypto/` to stuby, tu leci `NotImplemented` i program kończy się czytelnym komunikatem.
+3. Utworzenie `protocol::SecureChannel` (wyprowadzenie kluczy).
 4. Utworzenie `Ui`, potem `Connection` z callbackami przekierowującymi do `Ui::post_*`.
 5. `connection.start()` uruchamia wątek sieciowy, `ui.run()` blokuje wątek główny do `/quit`.
 6. Zniszczenie `Connection` (BYE + `join` wątku), potem `Ui`.
@@ -34,12 +34,12 @@ Wymagana jest dokładnie jedna z opcji `--key` i `--key-file`.
 
 Połączenie TCP z serwerem na osobnym wątku (`std::jthread`, który wykonuje `io_context::run()`).
 
-| Metoda publiczna (thread-safe) | Opis |
-|---|---|
-| `start()` | uruchamia korutynę `run` i wątek |
-| `send_chat(text)` | `asio::post`: szyfruje i kolejkuje wiadomość CHAT |
-| `disconnect()` | `asio::post`: wysyła BYE i zamyka połączenie po jego wysłaniu (najpóźniej po 500 ms) |
-| `~Connection()` | `disconnect()` + `join` wątku |
+| Metoda publiczna (thread-safe) | Opis                                                                                 |
+| ------------------------------ | ------------------------------------------------------------------------------------ |
+| `start()`                      | uruchamia korutynę `run` i wątek                                                     |
+| `send_chat(text)`              | `asio::post`: szyfruje i kolejkuje wiadomość CHAT                                    |
+| `disconnect()`                 | `asio::post`: wysyła BYE i zamyka połączenie po jego wysłaniu (najpóźniej po 500 ms) |
+| `~Connection()`                | `disconnect()` + `join` wątku                                                        |
 
 Wewnątrz (tylko wątek sieciowy):
 
@@ -53,10 +53,10 @@ Wewnątrz (tylko wątek sieciowy):
 
 ### Callbacki (`ConnectionCallbacks`)
 
-| Callback | Kiedy |
-|---|---|
-| `on_message(Message)` | poprawnie odszyfrowana i zdekodowana wiadomość |
-| `on_warning(string)` | odrzucona ramka (MAC, format), błąd szyfrowania |
+| Callback                            | Kiedy                                                 |
+| ----------------------------------- | ----------------------------------------------------- |
+| `on_message(Message)`               | poprawnie odszyfrowana i zdekodowana wiadomość        |
+| `on_warning(string)`                | odrzucona ramka (MAC, format), błąd szyfrowania       |
 | `on_state(ConnectionState, string)` | `Connecting`, `Connected`, `Disconnected` (z powodem) |
 
 Są wywoływane **na wątku sieciowym**, a `Ui` przekazuje je na swój wątek.
@@ -85,23 +85,23 @@ Są wywoływane **na wątku sieciowym**, a `Ui` przekazuje je na swój wątek.
 
 `parse_command(string_view) -> Command`, gdzie `Command = std::variant<EmptyInput, SendText, HelpCommand, QuitCommand, ClearCommand, InfoCommand, UnknownCommand>`. `Ui::handle_submit` obsługuje wynik przez `std::visit`.
 
-| Wejście | Wynik |
-|---|---|
-| `/help` | lista komend |
-| `/info` | parametry szyfrowania |
-| `/clear` | czyści historię |
-| `/quit` | BYE i wyjście |
-| `//tekst` | wysyła `/tekst` |
+| Wejście      | Wynik                          |
+| ------------ | ------------------------------ |
+| `/help`      | lista komend                   |
+| `/info`      | parametry szyfrowania          |
+| `/clear`     | czyści historię                |
+| `/quit`      | BYE i wyjście                  |
+| `//tekst`    | wysyła `/tekst`                |
 | `/cokolwiek` | `UnknownCommand` (ostrzeżenie) |
-| pusta linia | nic |
-| inny tekst | wysłanie wiadomości |
+| pusta linia  | nic                            |
+| inny tekst   | wysłanie wiadomości            |
 
 Komendy rozróżniają wielkość liter, a białe znaki wokół są ignorowane.
 
 ## Klucz (`key_loader.hpp`)
 
-| Funkcja | Opis |
-|---|---|
-| `parse_key_hex(text)` | 32 cyfry hex → `Key128`; ignoruje białe znaki i BOM UTF-8 |
-| `load_key_file(path)` | czyta plik i parsuje (bufor tekstu jest potem zerowany) |
-| `save_key_file(path, key)` | zapisuje klucz w hex z nową linią |
+| Funkcja                    | Opis                                                      |
+| -------------------------- | --------------------------------------------------------- |
+| `parse_key_hex(text)`      | 32 cyfry hex → `Key128`; ignoruje białe znaki i BOM UTF-8 |
+| `load_key_file(path)`      | czyta plik i parsuje (bufor tekstu jest potem zerowany)   |
+| `save_key_file(path, key)` | zapisuje klucz w hex z nową linią                         |
