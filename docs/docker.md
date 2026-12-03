@@ -49,7 +49,7 @@ docker compose run --rm client --nick eve   --key ffffffffffffffffffffffffffffff
 docker compose down
 ```
 
-## Praca nad kryptografią
+## Praca nad kodem
 
 Są dwie możliwości:
 

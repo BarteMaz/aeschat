@@ -29,7 +29,7 @@ aeschat-server│      │
      └──► Boost.Asio, Boost.Program_options ◄── aeschat-client
 ```
 
-- **crypto** nie zna sieci ani formatu ramek. Dostarcza szyfr blokowy, tryby i narzędzia (klucz RAII, hex, porównanie w stałym czasie).
+- **crypto** nie zna sieci ani formatu ramek. Dostarcza własną implementację AES-128 (FIPS-197), trybu CTR, AES-CMAC i KDF oraz narzędzia (klucz RAII, hex, porównanie w stałym czasie). Szczegóły: [crypto.md](crypto.md).
 - **protocol** nie zna sieci. Zamienia wiadomości na bajty i odwrotnie (`Frame`, `Message`) i łączy kryptografię w kanał Encrypt-then-MAC (`SecureChannel`). Dzięki temu całość da się testować bez gniazd.
 - **server** nie używa `SecureChannel` ani kluczy. Sprawdza tylko strukturę ramki i rozsyła ją dalej.
 - **client** spina wszystko: ładuje klucz, szyfruje i deszyfruje, rysuje UI.
@@ -91,5 +91,4 @@ Kolejność niszczenia w `client/main.cpp`: `Connection` jest zadeklarowany po `
 | błędna treść po odszyfrowaniu | `std::expected<..., PayloadError>` | ostrzeżenie w UI |
 | wyczerpany licznik nonce | `ChannelError::NonceExhausted` | koniec sesji |
 | błędy sieci | wyjątki `boost::system::system_error` w korutynach | sesja usuwana / komunikat „Disconnected” |
-| brak implementacji kryptografii | wyjątek `crypto::NotImplemented` | klient kończy pracę z komunikatem, testy `crypto` nie przechodzą |
 | zły argument CLI | `boost::program_options::error` | komunikat + `--help`, kod wyjścia 1 |
