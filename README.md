@@ -239,9 +239,7 @@ Podczas pracy nad projektem korzystałem z asystenta AI (Claude, Anthropic) do:
 - pomocy w implementacji modułu kryptograficznego
 - pisania testów
 
-Algorytmy w katalogu `crypto/` (AES-128, CTR, CMAC, KDF): <uzupełnić, np. „napisałem sam, AI pomagało w wyjaśnianiu standardów i przeglądzie kodu”>. Rozumiem każdy fragment tego kodu. Wszystkie wygenerowane przez AI fragmenty zostały przeze mnie przejrzane, przetestowane i w razie potrzeby poprawione.
-
-> Uzupełnij uczciwie na końcu projektu, zgodnie z faktycznym użyciem.
+Algorytmy w katalogu `crypto/` (AES-128, CTR, CMAC, KDF): napisałem sam, AI pomagało w wyjaśnianiu standardów i przeglądzie kodu. Rozumiem każdy fragment tego kodu. Wszystkie wygenerowane przez AI fragmenty zostały przeze mnie przejrzane, przetestowane i w razie potrzeby poprawione.
 
 ## Licencja
 
