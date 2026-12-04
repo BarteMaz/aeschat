@@ -17,8 +17,6 @@ Projekt zaliczeniowy z Zaawansowanego C++ z częścią demonstracyjną na Krypto
  127.0.0.1:5555 │ Connected │ 🔒 AES-128-CTR + CMAC                 alice
 ```
 
-> **Stan projektu:** projekt jest kompletny. Sieć, protokół, serwer, klient, Docker i własna implementacja kryptografii (AES-128, CTR, CMAC, KDF) działają, a wszystkie 102 testy przechodzą (54 `core` + 48 `crypto` z wektorami NIST/RFC).
-
 ## Spis treści
 
 - [Zależności](#zależności)
@@ -238,7 +236,8 @@ Folder [docs/](docs/README.md):
 Podczas pracy nad projektem korzystałem z asystenta AI (Claude, Anthropic) do:
 - burzy mózgów nad tematem i planem projektu,
 - wygenerowania szkieletu projektu: CMake, modułu sieciowego (serwer i klient), protokołu, interfejsu FTXUI, testów, Dockerfile i dokumentacji,
-- <uzupełnić zgodnie z faktycznym użyciem>.
+- pomocy w implementacji modułu kryptograficznego
+- pisania testów
 
 Algorytmy w katalogu `crypto/` (AES-128, CTR, CMAC, KDF): <uzupełnić, np. „napisałem sam, AI pomagało w wyjaśnianiu standardów i przeglądzie kodu”>. Rozumiem każdy fragment tego kodu. Wszystkie wygenerowane przez AI fragmenty zostały przeze mnie przejrzane, przetestowane i w razie potrzeby poprawione.
 
