@@ -7,7 +7,7 @@ Framework: **GoogleTest v1.18.0** (pobierany przez `FetchContent`). Testy są re
 | Plik wykonywalny | Etykieta CTest | Liczba | Kiedy przechodzi |
 |---|---|---|---|
 | `aeschat_core_tests` | `core` | 54 | zawsze |
-| `aeschat_crypto_tests` | `crypto` | 48 | po implementacji `crypto/` |
+| `aeschat_crypto_tests` | `crypto` | 48 | zawsze (algorytmy są zaimplementowane) |
 
 ```bash
 ctest --test-dir build --output-on-failure  # wszystko
@@ -21,9 +21,7 @@ docker compose run --rm aeschat test -L core
 docker compose run --rm dev test -L crypto   # z aktualnymi źródłami z dysku
 ```
 
-Dopóki algorytmy są stubami, testy `crypto` kończą się komunikatem `C++ exception with description "not implemented yet: ..."` albo złymi wartościami (tablice `constexpr` zwracają zera).
-
-Wektory testowe zostały sprawdzone tymczasową, referencyjną implementacją (nie ma jej w repozytorium): przy poprawnych algorytmach wszystkie 102 testy przechodzą, także z ASan/UBSan. Mimo to warto porównać je z oryginalnymi dokumentami NIST/RFC.
+Wynik dla obecnej implementacji: **102/102 testy przechodzą** (54 `core`, 48 `crypto`), kompilacja GCC 14 bez ostrzeżeń. Testy `crypto` porównują własną implementację z wektorami z oryginalnych dokumentów NIST i RFC, więc przejście ich oznacza zgodność ze standardami. Dodatkowo tablice AES są sprawdzane już w czasie kompilacji (`static_assert` w `aes_tables.hpp`).
 
 ## Testy `core`
 

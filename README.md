@@ -17,7 +17,7 @@ Projekt zaliczeniowy z Zaawansowanego C++ z częścią demonstracyjną na Krypto
  127.0.0.1:5555 │ Connected │ 🔒 AES-128-CTR + CMAC                 alice
 ```
 
-> **Stan projektu:** sieć, protokół, serwer, klient, testy i Docker są gotowe. Algorytmy kryptograficzne (AES-128, CTR, CMAC, KDF) są celowo **stubami** do samodzielnej implementacji; opis tego, co trzeba napisać, jest w [docs/crypto.md](docs/crypto.md). Dopóki ich nie ma, testy z etykietą `crypto` nie przechodzą, a klient kończy działanie z komunikatem „encryption algorithms are not implemented yet”.
+> **Stan projektu:** projekt jest kompletny. Sieć, protokół, serwer, klient, Docker i własna implementacja kryptografii (AES-128, CTR, CMAC, KDF) działają, a wszystkie 102 testy przechodzą (54 `core` + 48 `crypto` z wektorami NIST/RFC).
 
 ## Spis treści
 
@@ -26,6 +26,7 @@ Projekt zaliczeniowy z Zaawansowanego C++ z częścią demonstracyjną na Krypto
 - [Budowanie bez Dockera](#budowanie-bez-dockera)
 - [Uruchomienie](#uruchomienie)
 - [Pomoc w aplikacji](#pomoc-w-aplikacji)
+- [Implementacja AES](#implementacja-aes)
 - [Protokół w skrócie](#protokół-w-skrócie)
 - [Użyte biblioteki](#użyte-biblioteki)
 - [Zagadnienia zaawansowanego C++](#zagadnienia-zaawansowanego-c)
@@ -58,7 +59,8 @@ docker compose build
 
 # 2. Testy
 docker compose run --rm aeschat test            # wszystkie
-docker compose run --rm aeschat test -L core    # tylko te niezależne od algorytmów
+docker compose run --rm aeschat test -L core    # tylko sieć, protokół, klucz, komendy
+docker compose run --rm aeschat test -L crypto  # tylko kryptografia (wektory NIST/RFC)
 
 # 3. Wspólny klucz (zapisywany w ./keys/chat.key)
 docker compose run --rm aeschat gen-key /keys/chat.key
@@ -74,7 +76,7 @@ docker compose run --rm client --nick bob   --key-file /keys/chat.key
 docker compose down
 ```
 
-Szybka iteracja podczas pisania kryptografii (źródła montowane z dysku, przyrostowa kompilacja):
+Szybka iteracja podczas zmian w kodzie (źródła montowane z dysku, przyrostowa kompilacja):
 
 ```bash
 docker compose run --rm dev test -L crypto
@@ -124,6 +126,29 @@ Klient z innym kluczem połączy się z serwerem, ale każda ramka od pozostały
 - `aeschat-server --help`, `aeschat-client --help` (Boost.Program_options),
 - w kliencie: `/help` (lista komend), `/info` (parametry szyfrowania), `/clear`, `/quit` (albo Ctrl+C), `//tekst` wysyła wiadomość zaczynającą się od `/`. PageUp i PageDown przewijają historię.
 
+## Implementacja AES
+
+Cała kryptografia jest w module [`crypto/`](crypto/) i jest napisana ręcznie, tylko z biblioteką standardową C++23 (bez OpenSSL itp.).
+
+| Element | Implementacja | Standard |
+|---|---|---|
+| **AES-128** (`Aes128`) | klucz i blok 128 bitów, 10 rund; rozwinięcie klucza do 11 kluczy rund (176 B), `SubBytes`, `ShiftRows`, `MixColumns`, `AddRoundKey` i ich odwrotności | FIPS-197 |
+| Tablice AES | S-box, odwrotny S-box i Rcon **liczone w czasie kompilacji** (`constexpr`/`consteval`) z arytmetyki GF(2⁸) i przekształcenia afinicznego, sprawdzane `static_assert`ami | FIPS-197 4.2, 5.1.1 |
+| **CTR** (`Ctr<C>`) | strumień klucza `E_K(licznik)`, licznik big-endian zwiększany o 1 na blok, bez dopełnienia; szyfrowanie = deszyfrowanie | NIST SP 800-38A |
+| **CMAC** (`Cmac<C>`) | podklucze K1/K2 przez podwajanie w GF(2¹²⁸) (w stałym czasie), CBC-MAC z dopełnieniem `10*`, tag 16 B | NIST SP 800-38B, RFC 4493 |
+| **KDF** (`derive_keys`) | `K_enc = AES_K(01 00…00)`, `K_mac = AES_K(02 00…00)` | uproszczony, własny |
+
+Jak to działa w czacie (`protocol::SecureChannel`):
+
+1. Klient wczytuje 128-bitowy klucz współdzielony i wyprowadza z niego dwa klucze robocze: `K_enc` do szyfrowania i `K_mac` do uwierzytelniania.
+2. Przy wysyłaniu tworzy unikalny nonce (losowy prefiks sesji ‖ licznik wiadomości), szyfruje treść AES-128-CTR od bloku `nonce ‖ 00 00 00 01` i liczy `tag = CMAC(K_mac, type ‖ nonce ‖ ciphertext)` (Encrypt-then-MAC).
+3. Przy odbiorze najpierw weryfikuje tag w stałym czasie, a dopiero potem deszyfruje. Ramka zmieniona po drodze albo zaszyfrowana innym kluczem jest odrzucana.
+4. Serwer nie zna klucza: przekazuje zaszyfrowane ramki dalej bez odszyfrowania.
+
+Klucze (główny, robocze, klucze rund, podklucze CMAC, strumień klucza) są zerowane po użyciu (`secure_zero`, RAII w `SecureKey` i `Aes128`). W kliencie komenda `/info` pokazuje parametry szyfrowania.
+
+Szczegółowy opis algorytmów i API: [docs/crypto.md](docs/crypto.md).
+
 ## Protokół w skrócie
 
 ```
@@ -155,15 +180,15 @@ Pełna specyfikacja: [docs/protocol.md](docs/protocol.md).
 
 ## Zagadnienia zaawansowanego C++
 
-Numery linii odnoszą się do obecnej wersji kodu (ze stubami kryptografii).
+Numery linii odnoszą się do obecnej wersji kodu.
 
 | Zagadnienie | Gdzie |
 |---|---|
-| **`constexpr` / `consteval`** | generowanie S-boxa, odwrotnego S-boxa i Rcon w czasie kompilacji: [`aes_tables.hpp:53`](crypto/include/crypto/aes_tables.hpp#L53), `static_assert` na wartościach: [`aes_tables.hpp:80`](crypto/include/crypto/aes_tables.hpp#L80) |
-| **Szablony + concepts** | `concept BlockCipher`: [`block_cipher.hpp:19`](crypto/include/crypto/block_cipher.hpp#L19); `Ctr<C>`: [`ctr.hpp:29`](crypto/include/crypto/ctr.hpp#L29); `Cmac<C>`: [`cmac.hpp:27`](crypto/include/crypto/cmac.hpp#L27); `static_assert(BlockCipher<Aes128>)`: [`aes.hpp:60`](crypto/include/crypto/aes.hpp#L60) |
-| **Korutyny C++20** | `co_await async_read` w sesji serwera: [`session.cpp:75`](server/session.cpp#L75); pętla `async_accept`: [`server.cpp:42`](server/server.cpp#L42); klient: [`connection.cpp`](client/connection.cpp) |
-| **Move semantics + RAII** | `SecureKey` tylko przenoszalny, zeruje pamięć: [`secure_key.hpp:29`](crypto/include/crypto/secure_key.hpp#L29); `Aes128` zeruje klucze rund: [`aes.hpp:35`](crypto/include/crypto/aes.hpp#L35); sesje jako `shared_ptr` + `enable_shared_from_this`: [`session.hpp:31`](server/session.hpp#L31) |
-| `std::span`, `std::byte`, `std::array` | całe API kryptograficzne, np. [`aes.hpp:42`](crypto/include/crypto/aes.hpp#L42) |
+| **`constexpr` / `consteval`** | generowanie S-boxa, odwrotnego S-boxa i Rcon w czasie kompilacji: [`aes_tables.hpp:68`](crypto/include/crypto/aes_tables.hpp#L68), `static_assert` na wartościach: [`aes_tables.hpp:101`](crypto/include/crypto/aes_tables.hpp#L101) |
+| **Szablony + concepts** | `concept BlockCipher`: [`block_cipher.hpp:19`](crypto/include/crypto/block_cipher.hpp#L19); `Ctr<C>`: [`ctr.hpp:31`](crypto/include/crypto/ctr.hpp#L31); `Cmac<C>`: [`cmac.hpp:25`](crypto/include/crypto/cmac.hpp#L25); `static_assert(BlockCipher<Aes128>)`: [`aes.hpp:57`](crypto/include/crypto/aes.hpp#L57) |
+| **Korutyny C++20** | `co_await async_read` w sesji serwera: [`session.cpp:80`](server/session.cpp#L80); pętla `async_accept`: [`server.cpp:45`](server/server.cpp#L45); klient: [`connection.cpp`](client/connection.cpp) |
+| **Move semantics + RAII** | `SecureKey` tylko przenoszalny, zeruje pamięć: [`secure_key.hpp:29`](crypto/include/crypto/secure_key.hpp#L29); `Aes128` zeruje klucze rund: [`aes.hpp:36`](crypto/include/crypto/aes.hpp#L36); sesje jako `shared_ptr` + `enable_shared_from_this`: [`session.hpp:31`](server/session.hpp#L31) |
+| `std::span`, `std::byte`, `std::array` | całe API kryptograficzne, np. [`aes.hpp:39`](crypto/include/crypto/aes.hpp#L39) |
 | `std::variant` + `std::visit` | typy wiadomości: [`message.hpp`](protocol/include/protocol/message.hpp), obsługa w UI: [`ui.cpp:64`](client/ui.cpp#L64), komendy: [`commands.hpp`](client/commands.hpp) |
 | `std::expected` (C++23) | parser ramek: [`frame.cpp:72`](protocol/src/frame.cpp#L72), weryfikacja MAC: [`secure_channel.cpp:84`](protocol/src/secure_channel.cpp#L84) |
 | Wielowątkowość | `std::jthread` z `io_context::run()`: [`connection.hpp:101`](client/connection.hpp#L101); `asio::post` z UI: [`connection.cpp:50`](client/connection.cpp#L50); `screen.Post` z sieci: [`ui.cpp:58`](client/ui.cpp#L58) |
@@ -174,7 +199,7 @@ Rekomendowana czwórka do oceny: `constexpr`, concepts/szablony, korutyny, move 
 
 ```bash
 ctest --test-dir build --output-on-failure   # wszystkie
-ctest --test-dir build -L core               # 54 testy niezależne od algorytmów
+ctest --test-dir build -L core               # 54 testy: hex, klucz, ramki, wiadomości, komendy
 ctest --test-dir build -L crypto             # 48 testów wektorami NIST/RFC
 ```
 
@@ -183,13 +208,13 @@ ctest --test-dir build -L crypto             # 48 testów wektorami NIST/RFC
 - **NIST SP 800-38A** (CTR): Appendix F.5.1 i F.5.2,
 - **RFC 4493** (AES-CMAC): sekcja 4, podklucze K1/K2 i przykłady 1–4.
 
-Testy `crypto` obejmują też test ataku bit-flipping na sam CTR (materiał na prezentację) oraz wykrywanie każdej manipulacji ramką w `SecureChannel`. Opis wszystkich testów: [docs/testy.md](docs/testy.md).
+Wszystkie 102 testy przechodzą. Testy `crypto` obejmują też test ataku bit-flipping na sam CTR (materiał na prezentację) oraz wykrywanie każdej manipulacji ramką w `SecureChannel`. Opis wszystkich testów: [docs/testy.md](docs/testy.md).
 
 ## Ograniczenia bezpieczeństwa
 
 To implementacja **edukacyjna**, nie do użytku produkcyjnego:
 
-- AES oparty na tablicach lookup jest podatny na ataki czasowe (cache-timing),
+- AES oparty na tablicach lookup (S-box) jest podatny na ataki czasowe (cache-timing); produkcyjne implementacje używają AES-NI lub bitslicingu,
 - kod nie był audytowany,
 - jeden współdzielony klucz (pre-shared key) przekazywany poza programem, bez asymetrycznej wymiany kluczy,
 - brak forward secrecy: wyciek klucza odsłania całą historię,
@@ -202,7 +227,7 @@ To implementacja **edukacyjna**, nie do użytku produkcyjnego:
 Folder [docs/](docs/README.md):
 
 - [architektura.md](docs/architektura.md): moduły, zależności, przepływ danych, wątki,
-- [crypto.md](docs/crypto.md): moduł kryptograficzny i lista rzeczy do zaimplementowania,
+- [crypto.md](docs/crypto.md): implementacja AES-128, CTR, CMAC i KDF oraz jej użycie w czacie,
 - [protocol.md](docs/protocol.md): specyfikacja protokołu,
 - [serwer.md](docs/serwer.md), [klient.md](docs/klient.md): opis aplikacji,
 - [testy.md](docs/testy.md): testy i ich źródła,
