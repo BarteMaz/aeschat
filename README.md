@@ -107,6 +107,8 @@ Opcje CMake:
 ```bash
 # Klucz: 32 cyfry hex (128 bitów)
 ./build/client/aeschat-client --gen-key --key-file chat.key
+# Klucz dla 2AES: dwa różne klucze K1 ‖ K2 (64 cyfry hex)
+./build/client/aeschat-client --algo 2aes --gen-key --key-file chat2.key
 # alternatywnie: openssl rand -hex 16 > chat.key
 
 # Serwer
@@ -115,6 +117,10 @@ Opcje CMake:
 # Klienci (w osobnych terminalach)
 ./build/client/aeschat-client --host 127.0.0.1 --nick alice --key-file chat.key
 ./build/client/aeschat-client --host 127.0.0.1 --nick bob   --key-file chat.key
+
+# To samo z 2AES (bez --algo klient zapyta o algorytm przy starcie)
+./build/client/aeschat-client --algo 2aes --nick alice --key-file chat2.key
+./build/client/aeschat-client --algo 2aes --nick bob   --key-file chat2.key
 ```
 
 Klient z innym kluczem połączy się z serwerem, ale każda ramka od pozostałych zostanie odrzucona z czerwonym ostrzeżeniem o nieudanej weryfikacji MAC. To demo „złego klucza” z prezentacji.
@@ -130,6 +136,7 @@ Cała kryptografia jest w module [`crypto/`](crypto/) i jest napisana ręcznie, 
 
 | Element | Implementacja | Standard |
 |---|---|---|
+| **2AES** (`TwoAes`) | podwójny AES-128 na wzór 2DES: `C = E_K2(E_K1(P))`, `P = D_K1(D_K2(C))`; dwa niezależne klucze 128 bitów; zbudowany z dwóch obiektów `Aes128`; wybierany przy starcie klienta (`--algo 2aes` albo menu) | konstrukcja jak 2DES |
 | **AES-128** (`Aes128`) | klucz i blok 128 bitów, 10 rund; rozwinięcie klucza do 11 kluczy rund (176 B), `SubBytes`, `ShiftRows`, `MixColumns`, `AddRoundKey` i ich odwrotności | FIPS-197 |
 | Tablice AES | S-box, odwrotny S-box i Rcon **liczone w czasie kompilacji** (`constexpr`/`consteval`) z arytmetyki GF(2⁸) i przekształcenia afinicznego, sprawdzane `static_assert`ami | FIPS-197 4.2, 5.1.1 |
 | **CTR** (`Ctr<C>`) | strumień klucza `E_K(licznik)`, licznik big-endian zwiększany o 1 na blok, bez dopełnienia; szyfrowanie = deszyfrowanie | NIST SP 800-38A |
@@ -197,8 +204,8 @@ Rekomendowana czwórka do oceny: `constexpr`, concepts/szablony, korutyny, move 
 
 ```bash
 ctest --test-dir build --output-on-failure   # wszystkie
-ctest --test-dir build -L core               # 54 testy: hex, klucz, ramki, wiadomości, komendy
-ctest --test-dir build -L crypto             # 48 testów wektorami NIST/RFC
+ctest --test-dir build -L core               # 58 testów: hex, klucz, ramki, wiadomości, komendy
+ctest --test-dir build -L crypto             # 68 testów wektorami NIST/RFC i 2AES
 ```
 
 Źródła wektorów testowych:
@@ -206,7 +213,7 @@ ctest --test-dir build -L crypto             # 48 testów wektorami NIST/RFC
 - **NIST SP 800-38A** (CTR): Appendix F.5.1 i F.5.2,
 - **RFC 4493** (AES-CMAC): sekcja 4, podklucze K1/K2 i przykłady 1–4.
 
-Wszystkie 102 testy przechodzą. Testy `crypto` obejmują też test ataku bit-flipping na sam CTR (materiał na prezentację) oraz wykrywanie każdej manipulacji ramką w `SecureChannel`. Opis wszystkich testów: [docs/testy.md](docs/testy.md).
+Wszystkie 126 testów przechodzi. Testy `crypto` obejmują też test ataku bit-flipping na sam CTR (materiał na prezentację) oraz wykrywanie każdej manipulacji ramką w `SecureChannel`. Opis wszystkich testów: [docs/testy.md](docs/testy.md).
 
 ## Ograniczenia bezpieczeństwa
 

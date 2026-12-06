@@ -1,7 +1,9 @@
 # crypto: static library with ZERO external dependencies.
-# AES-128, CTR, CMAC and the KDF are written by hand (see README, "Kryptografia").
+# AES-128, 2AES (double AES), CTR, CMAC and the KDF are written by hand (see README).
 add_library(aeschat_crypto STATIC
     src/aes.cpp
+    src/two_aes.cpp
+    src/algorithm.cpp
     src/hex.cpp
     src/kdf.cpp)
 add_library(aeschat::crypto ALIAS aeschat_crypto)

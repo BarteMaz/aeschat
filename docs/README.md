@@ -1,6 +1,6 @@
 # Dokumentacja kodu AESChat
 
-Dokumentacja opisuje **obecny stan kodu**: projekt jest kompletny. Sieć, protokół, serwer, klient, testy, Docker i własna implementacja kryptografii (AES-128 w trybie CTR + AES-CMAC, KDF) są gotowe, a wszystkie 102 testy przechodzą.
+Dokumentacja opisuje **obecny stan kodu**: projekt jest kompletny. Sieć, protokół, serwer, klient, testy, Docker i własna implementacja kryptografii (AES-128 oraz 2AES do wyboru przy starcie, w trybie CTR + CMAC, KDF) są gotowe, a wszystkie 102 testy przechodzą.
 
 | Dokument | Zawartość |
 |---|---|

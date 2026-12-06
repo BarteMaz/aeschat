@@ -6,8 +6,8 @@ Framework: **GoogleTest v1.18.0** (pobierany przez `FetchContent`). Testy są re
 
 | Plik wykonywalny | Etykieta CTest | Liczba | Kiedy przechodzi |
 |---|---|---|---|
-| `aeschat_core_tests` | `core` | 54 | zawsze |
-| `aeschat_crypto_tests` | `crypto` | 48 | zawsze (algorytmy są zaimplementowane) |
+| `aeschat_core_tests` | `core` | 58 | zawsze |
+| `aeschat_crypto_tests` | `crypto` | 68 | zawsze (algorytmy są zaimplementowane) |
 
 ```bash
 ctest --test-dir build --output-on-failure  # wszystko
@@ -21,7 +21,7 @@ docker compose run --rm aeschat test -L core
 docker compose run --rm dev test -L crypto   # z aktualnymi źródłami z dysku
 ```
 
-Wynik dla obecnej implementacji: **102/102 testy przechodzą** (54 `core`, 48 `crypto`), kompilacja GCC 14 bez ostrzeżeń. Testy `crypto` porównują własną implementację z wektorami z oryginalnych dokumentów NIST i RFC, więc przejście ich oznacza zgodność ze standardami. Dodatkowo tablice AES są sprawdzane już w czasie kompilacji (`static_assert` w `aes_tables.hpp`).
+Wynik dla obecnej implementacji: **126/126 testów przechodzi** (58 `core`, 68 `crypto`), kompilacja GCC 14 bez ostrzeżeń. Testy `crypto` porównują własną implementację z wektorami z oryginalnych dokumentów NIST i RFC, więc przejście ich oznacza zgodność ze standardami. Dodatkowo tablice AES są sprawdzane już w czasie kompilacji (`static_assert` w `aes_tables.hpp`).
 
 ## Testy `core`
 
@@ -33,7 +33,7 @@ Wynik dla obecnej implementacji: **102/102 testy przechodzą** (54 `core`, 48 `c
 | `test_frame.cpp` | serializacja zgodna z ramką złożoną ręcznie bajt po bajcie, `parse(serialize(f)) == f`, ramki ucięte, za długie, z nadmiarem bajtów i z nieznanym typem, granice `decode_length` |
 | `test_message.cpp` | układ bajtów treści, round-trip każdego typu (z polskimi znakami i emoji), granice nicku i tekstu, ucięta treść, tekst w HELLO |
 | `test_commands.cpp` | `parse_command`: wszystkie komendy, białe znaki, `//`, nieznane komendy, wielkość liter, `/help` zawiera każdą komendę |
-| `test_key_loader.cpp` | parsowanie klucza, BOM i białe znaki, zła długość, zły znak, zapis i odczyt pliku |
+| `test_key_loader.cpp` | parsowanie klucza, BOM i białe znaki, zła długość, zły znak, zapis i odczyt pliku; dwa klucze 2AES w jednej i w dwóch liniach |
 
 ## Testy `crypto`
 
@@ -43,7 +43,8 @@ Wynik dla obecnej implementacji: **102/102 testy przechodzą** (54 `core`, 48 `c
 | `test_ctr.cpp` | SP 800-38A F.5.1, F.5.2 | 4 bloki szyfrowania i deszyfrowania, blok po bloku = jedno wywołanie, przeniesienie w liczniku, niepełny ostatni blok, round-trip dla 0/1/15/16/17/1000 B, **atak bit-flipping** |
 | `test_cmac.cpp` | RFC 4493 sekcja 4 | podklucze K1/K2, przykłady 1–4 (0, 16, 40, 64 B), zmiana dowolnego bitu zmienia tag |
 | `test_kdf.cpp` | definicja z planu | `K_enc = AES_K(01 0…)`, `K_mac = AES_K(02 0…)`, klucze różne od siebie i od klucza głównego |
-| `test_secure_channel.cpp` | | `open(seal(m)) == m`, pusta wiadomość, różne szyfrogramy dla tej samej treści, unikalność i układ nonce, różne prefiksy sesji, odrzucenie zmienionego szyfrogramu, nonce, tagu i typu oraz uciętego szyfrogramu i złego klucza, zgodność po serializacji |
+| `test_two_aes.cpp` | FIPS-197 C.1 + wektor z OpenSSL | 2AES = `E_K2(E_K1(P))`: wektor znany, zgodność z dwoma `Aes128`, deszyfrowanie, kolejność kluczy ma znaczenie, różnica od pojedynczego AES, round-trip, w miejscu, odrzucenie `K1 = K2`, `Ctr<Cipher>`; `Algorithm`: parsowanie, liczba kluczy, fabryka |
+| `test_secure_channel.cpp` | | `open(seal(m)) == m`, pusta wiadomość, różne szyfrogramy dla tej samej treści, unikalność i układ nonce, różne prefiksy sesji, odrzucenie zmienionego szyfrogramu, nonce, tagu i typu oraz uciętego szyfrogramu i złego klucza, zgodność po serializacji; kanał 2AES (round-trip, zły/zamieniony klucz, inny algorytm, zła liczba kluczy) |
 
 ## Pomocniki (`tests/test_helpers.hpp`)
 

@@ -17,7 +17,7 @@ Obraz `aeschat:latest` zawiera kompletne środowisko (Ubuntu 24.04, GCC 14, CMak
 |---|---|
 | `server [opcje]` | `aeschat-server` |
 | `client [opcje]` | `aeschat-client` |
-| `gen-key [plik]` | losuje klucz: wypisuje go albo zapisuje do pliku |
+| `gen-key [plik] [aes\|2aes]` | losuje klucz (dla `2aes` dwa klucze): wypisuje go albo zapisuje do pliku; `-` zamiast pliku wypisuje |
 | `test [argumenty ctest]` | przyrostowy build + `ctest --output-on-failure` |
 | `build` | przyrostowy build z `/src` do `/build` |
 | `shell` | bash |

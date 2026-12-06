@@ -22,7 +22,9 @@ AESChat container
 Commands:
   server [options]   run the relay server         (aeschat-server --help)
   client [options]   run the terminal client      (aeschat-client --help)
-  gen-key [file]     generate a random 128-bit key (print it or write it to file)
+  gen-key [file] [aes|2aes]
+                     generate a random key (2aes: two keys K1 || K2),
+                     print it or write it to file
   test [ctest args]  (re)build and run all tests, e.g. "test -LE crypto"
   build              (re)build the project from the sources in /src
   shell              open a bash shell
@@ -43,10 +45,14 @@ case "${command}" in
         exec "${BUILD_DIR}/client/aeschat-client" "$@"
         ;;
     gen-key)
-        if [[ $# -gt 0 ]]; then
-            exec "${BUILD_DIR}/client/aeschat-client" --gen-key --key-file "$1"
+        args=(--gen-key)
+        if [[ $# -gt 0 && "$1" != "-" ]]; then
+            args+=(--key-file "$1")
         fi
-        exec "${BUILD_DIR}/client/aeschat-client" --gen-key
+        if [[ $# -gt 1 ]]; then
+            args+=(--algo "$2")
+        fi
+        exec "${BUILD_DIR}/client/aeschat-client" "${args[@]}"
         ;;
     build)
         configure_and_build

@@ -126,7 +126,7 @@ Aes128::Aes128(std::span<const std::byte, key_size> key) {
     expand_key(key);
 }
 
-Aes128::Aes128(Aes128&& other) noexcept : round_keys_(other.round_keys_) {
+Aes128::Aes128(Aes128&& other) noexcept : Cipher(), round_keys_(other.round_keys_) {
     secure_zero(other.round_keys_);
 }
 

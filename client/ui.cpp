@@ -48,6 +48,8 @@ constexpr int kPageSize = 10;
 Ui::Ui(Config config)
     : config_(std::move(config)), screen_(ftxui::ScreenInteractive::Fullscreen()) {
     add_system("Welcome to AESChat, " + config_.nick + "! Type /help for the list of commands.");
+    add_system("Encryption algorithm: " + std::string(crypto::description(config_.algorithm)) +
+               ". Everyone in the chat must use the same algorithm and key.");
 }
 
 // ---------------------------------------------------------------------------
@@ -207,12 +209,16 @@ void Ui::add_lines(const std::vector<std::string>& lines) {
 }
 
 void Ui::show_info() {
+    const bool two_aes = config_.algorithm == crypto::Algorithm::TwoAes;
     add_lines({
         "Encryption parameters:",
-        "  cipher:          AES-128 (FIPS-197), hand-written implementation",
+        "  cipher:          " + std::string(crypto::description(config_.algorithm)) +
+            ", hand-written implementation",
         "  mode:            CTR, counter block = nonce (12 B) || block counter (4 B)",
-        "  integrity:       AES-CMAC (RFC 4493), Encrypt-then-MAC, 16-byte tag",
-        "  keys:            K_enc and K_mac derived from the pre-shared key",
+        "  integrity:       " + std::string(crypto::display_name(config_.algorithm)) +
+            "-CMAC (RFC 4493), Encrypt-then-MAC, 16-byte tag",
+        two_aes ? "  keys:            K_enc and K_mac derived separately from K1 and from K2"
+                : "  keys:            K_enc and K_mac derived from the pre-shared key",
         "  nonce:           64-bit random session prefix || 32-bit message counter",
         "  server:          blind relay, does not know the key",
     });
@@ -268,7 +274,8 @@ ftxui::Element Ui::render_status_bar() const {
         separator(),
         text(" " + std::string(state_name(state_)) + " ") | color(state_color),
         separator(),
-        text(" \U0001F512 AES-128-CTR + CMAC "),
+        text(" \U0001F512 " + std::string(crypto::display_name(config_.algorithm)) +
+             "-CTR + CMAC "),
         filler(),
         text(" " + config_.nick + " ") | bold,
     });

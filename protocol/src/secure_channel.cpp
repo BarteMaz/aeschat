@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <limits>
 #include <random>
+#include <vector>
 
 #include "crypto/cmac.hpp"
 #include "crypto/constant_time.hpp"
@@ -29,13 +30,25 @@ std::string_view to_string(ChannelError error) noexcept {
 }
 
 SecureChannel::SecureChannel(const crypto::Key128& master_key)
-    : SecureChannel(crypto::derive_keys(master_key)) {}
+    : SecureChannel(crypto::Algorithm::Aes, std::span(&master_key, 1)) {}
 
-SecureChannel::SecureChannel(crypto::WorkingKeys keys)
-    : enc_cipher_(keys.enc.bytes()),
-      mac_cipher_(keys.mac.bytes()),
-      session_prefix_(random_prefix()) {}
-// `keys` is destroyed here, which zeroes both working keys (SecureKey RAII).
+SecureChannel::SecureChannel(crypto::Algorithm algorithm,
+                             std::span<const crypto::Key128> master_keys)
+    : algorithm_(algorithm), session_prefix_(random_prefix()) {
+    // Every master key goes through the KDF on its own:
+    //   AES:  K            -> (K_enc,  K_mac)
+    //   2AES: K1, K2       -> (K_enc1, K_mac1), (K_enc2, K_mac2)
+    std::vector<crypto::Key128> enc_keys;
+    std::vector<crypto::Key128> mac_keys;
+    for (const auto& master_key : master_keys) {
+        auto working = crypto::derive_keys(master_key);
+        enc_keys.push_back(std::move(working.enc));
+        mac_keys.push_back(std::move(working.mac));
+    }
+    enc_cipher_ = crypto::make_cipher(algorithm, enc_keys);
+    mac_cipher_ = crypto::make_cipher(algorithm, mac_keys);
+}
+// The vectors are destroyed here, which zeroes the working keys (SecureKey RAII).
 
 SecureChannel::SessionPrefix SecureChannel::random_prefix() {
     std::random_device rd;
@@ -44,9 +57,9 @@ SecureChannel::SessionPrefix SecureChannel::random_prefix() {
     return prefix;
 }
 
-std::array<std::byte, crypto::Aes128::block_size> SecureChannel::initial_counter(
+std::array<std::byte, crypto::Cipher::block_size> SecureChannel::initial_counter(
     const Nonce& nonce) noexcept {
-    std::array<std::byte, crypto::Aes128::block_size> block{};
+    std::array<std::byte, crypto::Cipher::block_size> block{};
     std::ranges::copy(nonce, block.begin());
     // Block counter (last 4 bytes) starts at 1.
     byte_order::write_be<std::uint32_t>(std::span(block).last<4>(), 1);
@@ -54,7 +67,7 @@ std::array<std::byte, crypto::Aes128::block_size> SecureChannel::initial_counter
 }
 
 Tag SecureChannel::compute_tag(const Frame& frame) const {
-    const crypto::Cmac<crypto::Aes128> cmac(mac_cipher_);
+    const crypto::Cmac<crypto::Cipher> cmac(*mac_cipher_);
     return cmac.compute(frame.authenticated_data());
 }
 
@@ -73,7 +86,7 @@ std::expected<Frame, ChannelError> SecureChannel::seal(FrameType type,
 
     // Encrypt ...
     frame.ciphertext.resize(plaintext.size());
-    crypto::Ctr<crypto::Aes128> ctr(enc_cipher_, initial_counter(frame.nonce));
+    crypto::Ctr<crypto::Cipher> ctr(*enc_cipher_, initial_counter(frame.nonce));
     ctr.apply(plaintext, frame.ciphertext);
 
     // ... then MAC (over the ciphertext, never over the plaintext).
@@ -89,7 +102,7 @@ std::expected<std::vector<std::byte>, ChannelError> SecureChannel::open(const Fr
     }
 
     std::vector<std::byte> plaintext(frame.ciphertext.size());
-    crypto::Ctr<crypto::Aes128> ctr(enc_cipher_, initial_counter(frame.nonce));
+    crypto::Ctr<crypto::Cipher> ctr(*enc_cipher_, initial_counter(frame.nonce));
     ctr.apply(frame.ciphertext, plaintext);
     return plaintext;
 }

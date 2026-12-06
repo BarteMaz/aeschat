@@ -1,8 +1,11 @@
 // SecureChannel: Encrypt-then-MAC on top of CTR + CMAC.
 #include <gtest/gtest.h>
 
+#include <initializer_list>
 #include <set>
+#include <stdexcept>
 #include <string>
+#include <vector>
 
 #include "protocol/secure_channel.hpp"
 #include "test_helpers.hpp"
@@ -125,4 +128,76 @@ TEST_F(SecureChannelTest, SurvivesSerialization) {
     const auto plain = bob_.open(*parsed);
     ASSERT_TRUE(plain.has_value());
     EXPECT_EQ(*plain, text("over the wire"));
+}
+
+// ---------------------------------------------------------------------------
+// 2AES channel: two master keys K1, K2.
+// ---------------------------------------------------------------------------
+
+namespace {
+
+const char* const kKey2 = "2b7e151628aed2a6abf7158809cf4f3c";
+
+std::vector<crypto::Key128> keys(std::initializer_list<const char*> hex_keys) {
+    std::vector<crypto::Key128> out;
+    for (const char* hex : hex_keys) {
+        out.push_back(test::key(hex));
+    }
+    return out;
+}
+
+}  // namespace
+
+TEST(SecureChannelTwoAes, OpenInvertsSeal) {
+    const auto k = keys({kKey, kKey2});
+    SecureChannel alice(crypto::Algorithm::TwoAes, k);
+    const SecureChannel bob(crypto::Algorithm::TwoAes, k);
+    EXPECT_EQ(alice.algorithm(), crypto::Algorithm::TwoAes);
+
+    const auto frame = alice.seal(FrameType::Chat, text("double AES"));
+    ASSERT_TRUE(frame.has_value());
+    EXPECT_NE(frame->ciphertext, text("double AES"));
+    const auto plain = bob.open(*frame);
+    ASSERT_TRUE(plain.has_value()) << protocol::to_string(plain.error());
+    EXPECT_EQ(*plain, text("double AES"));
+}
+
+TEST(SecureChannelTwoAes, TamperedCiphertextIsRejected) {
+    const auto k = keys({kKey, kKey2});
+    SecureChannel alice(crypto::Algorithm::TwoAes, k);
+    const SecureChannel bob(crypto::Algorithm::TwoAes, k);
+    auto frame = *alice.seal(FrameType::Chat, text("pay 100 PLN"));
+    frame.ciphertext[0] ^= std::byte{0x01};
+    EXPECT_EQ(bob.open(frame).error(), ChannelError::AuthFailed);
+}
+
+TEST(SecureChannelTwoAes, WrongSecondKeyIsRejected) {
+    SecureChannel alice(crypto::Algorithm::TwoAes, keys({kKey, kKey2}));
+    const SecureChannel eve(crypto::Algorithm::TwoAes,
+                            keys({kKey, "ffffffffffffffffffffffffffffffff"}));
+    const auto frame = alice.seal(FrameType::Chat, text("secret"));
+    EXPECT_EQ(eve.open(*frame).error(), ChannelError::AuthFailed);
+}
+
+TEST(SecureChannelTwoAes, SwappedKeysAreRejected) {
+    SecureChannel alice(crypto::Algorithm::TwoAes, keys({kKey, kKey2}));
+    const SecureChannel eve(crypto::Algorithm::TwoAes, keys({kKey2, kKey}));
+    EXPECT_EQ(eve.open(*alice.seal(FrameType::Chat, text("x"))).error(), ChannelError::AuthFailed);
+}
+
+TEST(SecureChannelTwoAes, AesClientCannotReadTwoAes) {
+    // Same first key, different algorithm: the frame does not authenticate.
+    SecureChannel alice(crypto::Algorithm::TwoAes, keys({kKey, kKey2}));
+    const SecureChannel bob(test::key(kKey));
+    EXPECT_EQ(bob.open(*alice.seal(FrameType::Chat, text("hi"))).error(), ChannelError::AuthFailed);
+}
+
+TEST(SecureChannelTwoAes, WrongNumberOfKeysThrows) {
+    EXPECT_THROW(SecureChannel(crypto::Algorithm::TwoAes, keys({kKey})), std::invalid_argument);
+    EXPECT_THROW(SecureChannel(crypto::Algorithm::Aes, keys({kKey, kKey2})), std::invalid_argument);
+}
+
+TEST(SecureChannelTwoAes, EqualKeysThrow) {
+    EXPECT_THROW(SecureChannel(crypto::Algorithm::TwoAes, keys({kKey, kKey})),
+                 std::invalid_argument);
 }

@@ -3,8 +3,10 @@
 #include <array>
 #include <cstddef>
 #include <span>
+#include <string_view>
 
 #include "crypto/block_cipher.hpp"
+#include "crypto/cipher.hpp"
 
 namespace aeschat::crypto {
 
@@ -14,11 +16,16 @@ namespace aeschat::crypto {
 /// object is immutable, so `encrypt_block`/`decrypt_block` are `const`.
 /// The expanded round keys are secret and are zeroed in the destructor.
 ///
+/// Implements the common `Cipher` interface, so it can be selected at run
+/// time (see crypto/algorithm.hpp) and used as a building block of `TwoAes`.
+/// The class is `final`, so calls through an `Aes128` (e.g. `Ctr<Aes128>`)
+/// are still direct, not virtual.
+///
 /// Educational implementation: table look-ups make it vulnerable to
 /// cache-timing attacks. Do not use in production.
-class Aes128 {
+class Aes128 final : public Cipher {
 public:
-    static constexpr std::size_t block_size = 16;
+    static constexpr std::size_t block_size = Cipher::block_size;
     static constexpr std::size_t key_size = 16;
     static constexpr std::size_t rounds = 10;
     /// 11 round keys of 16 bytes each (FIPS-197, 5.2: Nb * (Nr + 1) words).
@@ -33,15 +40,17 @@ public:
     Aes128& operator=(const Aes128&) = delete;
     Aes128(Aes128&& other) noexcept;
     Aes128& operator=(Aes128&& other) noexcept;
-    ~Aes128();
+    ~Aes128() override;
 
     /// Encrypts one block (FIPS-197, 5.1). `in` and `out` may alias.
     void encrypt_block(std::span<const std::byte, block_size> in,
-                       std::span<std::byte, block_size> out) const;
+                       std::span<std::byte, block_size> out) const override;
 
     /// Decrypts one block (FIPS-197, 5.3). `in` and `out` may alias.
     void decrypt_block(std::span<const std::byte, block_size> in,
-                       std::span<std::byte, block_size> out) const;
+                       std::span<std::byte, block_size> out) const override;
+
+    [[nodiscard]] std::string_view name() const noexcept override { return "AES-128"; }
 
     /// Expanded key schedule; exposed for the FIPS-197 Appendix A.1 test.
     [[nodiscard]] std::span<const std::byte, round_keys_size> round_keys() const noexcept {

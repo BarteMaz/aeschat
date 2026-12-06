@@ -28,13 +28,14 @@ aeschat_set_warnings(aeschat_core_tests)
 gtest_discover_tests(aeschat_core_tests PROPERTIES LABELS core)
 
 # ---------------------------------------------------------------------------
-# Crypto tests: official test vectors for AES, CTR, CMAC + SecureChannel.
+# Crypto tests: official test vectors for AES, CTR, CMAC + 2AES + SecureChannel.
 # They FAIL until crypto/ is implemented (the stubs throw NotImplemented).
 # Run only these:   ctest --test-dir build -L crypto
 # Skip them:        ctest --test-dir build -LE crypto
 # ---------------------------------------------------------------------------
 add_executable(aeschat_crypto_tests
     test_aes.cpp
+    test_two_aes.cpp
     test_ctr.cpp
     test_cmac.cpp
     test_kdf.cpp

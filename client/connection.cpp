@@ -141,7 +141,7 @@ void Connection::handle_frame(std::span<const std::byte> wire) {
         if (!plaintext) {
             notify_warning(
                 "rejected a frame: " + std::string(protocol::to_string(plaintext.error())) +
-                " (wrong key or tampered message)");
+                " (wrong key, different algorithm or tampered message)");
             return;
         }
         auto message = protocol::decode_payload(frame->type, *plaintext);

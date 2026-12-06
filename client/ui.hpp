@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "connection.hpp"
+#include "crypto/algorithm.hpp"
 #include "protocol/message.hpp"
 
 namespace aeschat::client {
@@ -20,7 +21,7 @@ namespace aeschat::client {
 ///   |---------------------------------------------------|
 ///   | > type a message or /help                         |  <- input
 ///   +---------------------------------------------------+
-///    host:port | Connected | lock AES-128-CTR + CMAC       <- status bar
+///    host:port | Connected | lock 2AES-CTR + CMAC          <- status bar
 ///
 /// Thread safety: `post_*` may be called from any thread (they are used by
 /// the network callbacks); everything else runs on the UI thread only.
@@ -32,6 +33,7 @@ public:
         std::string host;
         std::uint16_t port = 0;
         std::string nick;
+        crypto::Algorithm algorithm = crypto::Algorithm::Aes;  ///< chosen at start-up
     };
 
     explicit Ui(Config config);

@@ -29,10 +29,28 @@ aeschat-server│      │
      └──► Boost.Asio, Boost.Program_options ◄── aeschat-client
 ```
 
-- **crypto** nie zna sieci ani formatu ramek. Dostarcza własną implementację AES-128 (FIPS-197), trybu CTR, AES-CMAC i KDF oraz narzędzia (klucz RAII, hex, porównanie w stałym czasie). Szczegóły: [crypto.md](crypto.md).
+- **crypto** nie zna sieci ani formatu ramek. Dostarcza własną implementację AES-128 (FIPS-197), 2AES (podwójny AES), trybu CTR, CMAC i KDF, wspólny interfejs szyfru `Cipher` z fabryką `make_cipher` oraz narzędzia (klucz RAII, hex, porównanie w stałym czasie). Szczegóły: [crypto.md](crypto.md).
 - **protocol** nie zna sieci. Zamienia wiadomości na bajty i odwrotnie (`Frame`, `Message`) i łączy kryptografię w kanał Encrypt-then-MAC (`SecureChannel`). Dzięki temu całość da się testować bez gniazd.
 - **server** nie używa `SecureChannel` ani kluczy. Sprawdza tylko strukturę ramki i rozsyła ją dalej.
-- **client** spina wszystko: ładuje klucz, szyfruje i deszyfruje, rysuje UI.
+- **client** spina wszystko: pozwala wybrać algorytm (`--algo` albo menu przy starcie), ładuje klucz, szyfruje i deszyfruje, rysuje UI.
+
+### Wybór algorytmu szyfrującego
+
+```
+client/main.cpp                 --algo aes|2aes  albo menu [1] aes / [2] 2aes
+   │  crypto::Algorithm + klucze (1 albo 2)
+   ▼
+protocol::SecureChannel(algorithm, keys)
+   │  make_cipher(algorithm, …)            ◄── jedyne miejsce, które zna konkretne klasy
+   ▼
+crypto::Cipher  (interfejs, metody wirtualne)
+   ├── Aes128 final          AES-128, FIPS-197
+   └── TwoAes final          E_K2(E_K1(P)) = dwa obiekty Aes128 (kompozycja)
+   ▲
+   └── używany przez Ctr<Cipher> i Cmac<Cipher>
+```
+
+Wzorce: **interfejs + polimorfizm** (`Cipher`), **fabryka** (`make_cipher`), **kompozycja** (`TwoAes` zawiera dwa `Aes128` zamiast kopiować ich kod). Serwer i format ramki nie zmieniły się: serwer dalej tylko przekazuje bajty, a algorytm nie jest przesyłany w ramce. Klienci z różnymi algorytmami odrzucają nawzajem swoje ramki (błąd MAC).
 
 Biblioteka `aeschat_client_core` (`commands.*`, `key_loader.*`) jest wydzielona z klienta, bo nie zależy od terminala i jest testowana jednostkowo.
 
